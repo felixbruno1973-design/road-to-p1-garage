@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f12">
-<title>ROAD TO P1 Garage — V1.0.23</title>
+<title>ROAD TO P1 Garage — V1.0.24</title>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0f12}
 #garageFrame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0b0f12}
@@ -12,8 +12,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0f12}
 </style>
 </head>
 <body>
-<div id="boot">Chargement de ROAD TO P1 Garage V1.0.23…</div>
-<iframe id="garageFrame" data-src="base_v1.0.23.html?base=123" allow="camera; microphone" title="ROAD TO P1 Garage V1.0.23"></iframe>
+<div id="boot">Chargement de ROAD TO P1 Garage V1.0.24…</div>
+<iframe id="garageFrame" data-src="base_v1.0.24.html?base=124" allow="camera; microphone" title="ROAD TO P1 Garage V1.0.24"></iframe>
 <script>
 (function(){
 'use strict';
@@ -41,7 +41,7 @@ function validInventory(data){return Array.isArray(data)&&data.every(function(b)
 
 var DB_NAME='roadToP1GarageIndexedDB',DB_VERSION=1,db=null,current=null,revision=0,photoCache=new Map(),busy=false,saveError='',inventoryReady=false;
 function clearInventory(data,id){if(!validInventory(data))throw new Error('Inventaire non reconnu');return data.map(function(b){return !id||b.id===id?Object.assign({},b,{items:[]}):b;});}
-function validated(data){if(!validInventory(data))throw Error('Inventaire non reconnu');var seen=new Set();data.forEach(function(b){if(!b.id||seen.has(b.id)||typeof b.title!=='string'||typeof b.pilot!=='string')throw Error('Boîte non reconnue');seen.add(b.id);b.items.forEach(function(it){if(!it||typeof it!=='object'||Array.isArray(it)||typeof it.name!=='string'||!it.name.trim()||!Number.isSafeInteger(Number(it.qty))||Number(it.qty)<0)throw Error('Fiche article non reconnue');if(it.pendingOrder!=null&&(!Number.isSafeInteger(it.pendingOrder)||it.pendingOrder<0))throw Error('Quantité à commander non reconnue');if(it.replaceExcluded!=null&&(!Number.isSafeInteger(it.replaceExcluded)||it.replaceExcluded<0))throw Error('Quantité de remplacements retirés non reconnue');if(it.photo!=null&&typeof it.photo!=='string')throw Error('Photo non reconnue');});});Object.keys(BOX_META).forEach(function(id){if(!seen.has(id))throw Error('Boîte manquante : '+id);});return data;}
+function validated(data){if(!validInventory(data))throw Error('Inventaire non reconnu');var seen=new Set();data.forEach(function(b){if(!b.id||seen.has(b.id)||typeof b.title!=='string'||typeof b.pilot!=='string')throw Error('Boîte non reconnue');seen.add(b.id);b.items.forEach(function(it){if(!it||typeof it!=='object'||Array.isArray(it)||typeof it.name!=='string'||!it.name.trim()||!Number.isSafeInteger(Number(it.qty))||Number(it.qty)<0)throw Error('Fiche article non reconnue');if(it.pendingOrder!=null&&(!Number.isSafeInteger(it.pendingOrder)||it.pendingOrder<0))throw Error('Quantité à commander non reconnue');if(it.replaceExcluded!=null&&(!Number.isSafeInteger(it.replaceExcluded)||it.replaceExcluded<0))throw Error('Quantité de remplacements retirés non reconnue');if(it.photo!=null&&typeof it.photo!=='string')throw Error('Photo non reconnue');});});return data;}
 function legacyInventory(storage){var data=null,keys=[KEY,'roadToP1GarageV106','roadToP1GarageV105','roadToP1GarageV104','roadToP1GarageV103'];for(var i=0;i<keys.length;i++){var raw=storage.getItem(keys[i]);if(raw!==null){data=JSON.parse(raw);validated(data);break;}}if(data===null)return defaults();return data;}
 function openGarageDB(){return new Promise(function(resolve,reject){if(!window.indexedDB){reject(Error('IndexedDB indisponible'));return;}var req=window.indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=function(){var d=req.result;if(!d.objectStoreNames.contains('state'))d.createObjectStore('state');if(!d.objectStoreNames.contains('photos'))d.createObjectStore('photos',{keyPath:'id'});};req.onsuccess=function(){resolve(req.result);};req.onerror=function(){reject(req.error||Error('Ouverture impossible'));};req.onblocked=function(){reject(Error('Fermer les autres onglets Garage'));};});}
 function readGarageDB(){return new Promise(function(resolve,reject){var tx=db.transaction(['state','photos'],'readonly'),state=tx.objectStore('state').get('current'),prefs=tx.objectStore('state').get('sortPrefs'),photos=tx.objectStore('photos').getAll();tx.oncomplete=function(){resolve({state:state.result,photos:photos.result,prefs:prefs.result});};tx.onerror=tx.onabort=function(){reject(tx.error||Error('Lecture impossible'));};});}
@@ -58,7 +58,11 @@ window.garageStorage={load:load,orderQuantity:orderQuantity};
 async function save(data){if(busy){saveError='Enregistrement en cours. Réessaie dans un instant.';return false;}busy=true;saveError='';var prepared=null;try{prepared=prepareSnapshot(data);await writeSnapshot(prepared,revision);photoCache.forEach(function(p,id){if(!prepared.cache.has(id))URL.revokeObjectURL(p.url);});photoCache=prepared.cache;current=prepared.view;revision++;if(visualIndexLoaded)trimVisualIndex();return true;}catch(e){if(prepared)prepared.created.forEach(function(url){URL.revokeObjectURL(url);});saveError=e&&e.name==='QuotaExceededError'?'Espace disponible sur la tablette insuffisant.':(e.message||'Enregistrement impossible');console.warn(e);return false;}finally{busy=false;}}
 async function initGarage(){db=await openGarageDB();db.onversionchange=function(){db.close();alert('Garage a été mis à jour. Recharge cette page.');};var found=await readGarageDB();if(found.state){hydrateSnapshot(found.state,found.photos);}else{if(found.photos.length)throw Error('Base incomplète : photos présentes sans inventaire.');var old=legacyInventory(window.localStorage);boot.textContent='Préparation du nouveau stockage · '+old.reduce(function(n,b){return n+b.items.length;},0)+' fiches à conserver…';if(!await save(old)){var newer=await readGarageDB();if(newer.state)hydrateSnapshot(newer.state,newer.photos);else throw Error(saveError);}}
 if(found.prefs&&typeof found.prefs==='object')Object.keys(found.prefs).forEach(function(id){if(Object.prototype.hasOwnProperty.call(sortModes,found.prefs[id]))sortPrefs[id]=found.prefs[id];});inventoryReady=true;window.addEventListener('storage',function(e){if(e.key===KEY&&e.oldValue!==e.newValue){alert('Une ancienne version de Garage a modifié son stockage. Ferme les anciens onglets : les données du nouveau stockage IndexedDB sont séparées.');}});frame.addEventListener('load',patch);frame.src=frame.getAttribute('data-src');}
-function updateGarageView(d){frame.contentWindow.garageRefreshInventory();renderBoxes(d);renderInventory(d);updateStorageInfo(d);}
+function updateGarageView(d){
+ frame.contentWindow.garageRefreshInventory();
+ enhanceEditors(d);addSortControls(d);syncMaintenanceBoxes(d);
+ renderBoxes(d);renderInventory(d);updateStorageInfo(d);
+}
 function persistenceMessage(d,msg,error){var el=d.getElementById('v114StorageMessage');if(el){el.textContent=msg;el.classList.toggle('error',!!error);}}
 function readableBytes(n){return n>=1048576?(n/1048576).toFixed(1)+' Mo':Math.round(n/1024)+' Ko';}
 function updateStorageInfo(d){var el=d.getElementById('v114StorageInfo');if(!el)return;var token=(el._g14Estimate||0)+1;el._g14Estimate=token;var count=current.reduce(function(n,b){return n+b.items.length;},0),bytes=0;photoCache.forEach(function(p){bytes+=p.blob.size;});el.textContent=count+' fiches · '+photoCache.size+' photos · '+readableBytes(bytes)+' de photos';if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(v){if(v.quota&&el.isConnected&&el._g14Estimate===token)el.textContent=count+' fiches · '+photoCache.size+' photos · '+readableBytes(bytes)+' de photos · quota estimé du navigateur : '+readableBytes(v.quota);}).catch(function(){});}
@@ -106,7 +110,7 @@ function addStyles(d){if(d.getElementById('v108styles'))return;var st=d.createEl
 .v112-input{width:100%;min-width:0;box-sizing:border-box;font:inherit;color:#fff;background:#11181d;border:1px solid #53606a;border-radius:7px;padding:9px}.v112-input:focus{outline:2px solid #e3282c;outline-offset:1px}.v112-input[type=file]{font-size:12px}.v112-notes{min-height:84px;resize:vertical}.v112-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.v112-photo{display:grid;align-content:start;gap:8px}#v108Detail .v108-photo-box{align-items:start;padding:10px}#v108Detail .v112-photo img{height:auto;max-height:300px}#v108Detail [hidden]{display:none!important}.v112-help{font-size:12px;color:#c5cdd1;line-height:1.4}.v112-message{color:#ffb1b1;font-size:13px}.v112-message.saved{color:#8de2a0}
 @media(max-width:760px){.v108-assist{grid-template-columns:1fr}#v108Detail .v108-body{grid-template-columns:1fr}.v108-fields{grid-template-columns:1fr}.v108-field.full{grid-column:auto}}
 `;d.head.appendChild(st);}
-function updateVersion(d){d.title='ROAD TO P1 Garage — V1.0.23';var ver=d.querySelector('.version');if(ver)ver.textContent='V1.0.23';var p=d.querySelector('.title p');if(p&&!p.querySelector('.v108-badge'))p.insertAdjacentHTML('beforeend',' <span class="v108-badge">📷 Photo</span><span class="v108-badge">🎤 Dictée</span>');var foot=d.querySelector('.footer > div:first-child');if(foot)foot.innerHTML='ROAD TO P1 GARAGE &nbsp; V1.0.23';}
+function updateVersion(d){d.title='ROAD TO P1 Garage — V1.0.24';var ver=d.querySelector('.version');if(ver)ver.textContent='V1.0.24';var p=d.querySelector('.title p');if(p&&!p.querySelector('.v108-badge'))p.insertAdjacentHTML('beforeend',' <span class="v108-badge">📷 Photo</span><span class="v108-badge">🎤 Dictée</span>');var foot=d.querySelector('.footer > div:first-child');if(foot)foot.innerHTML='ROAD TO P1 GARAGE &nbsp; V1.0.24';}
 function ensureDetail(d){if(d.getElementById('v108Detail'))return;var el=d.createElement('div');el.id='v108Detail';el.innerHTML='<div class="v108-modal"><div class="v108-head"><h2>FICHE <span>ARTICLE</span></h2><button type="button" class="v108-close" aria-label="Fermer">×</button></div><div class="v108-body"><div class="v108-photo-box" id="v108DetailPhoto"></div><div class="v108-fields" id="v108DetailFields"></div></div></div>';d.body.appendChild(el);el.querySelector('.v108-close').addEventListener('click',function(){el.classList.remove('open');el._v112=null;});el.addEventListener('click',function(e){if(e.target===el){el.classList.remove('open');el._v112=null;}});}
 function enhanceEditors(d){var editors=d.querySelectorAll('[data-box-editor]');for(var i=0;i<editors.length;i++){var ed=editors[i];if(ed.getAttribute('data-v108'))continue;ed.setAttribute('data-v108','1');var id=ed.getAttribute('data-box-editor');var panel=d.createElement('div');panel.className='v108-assist';panel.innerHTML='<textarea class="v108-notes" name="notes" placeholder="Notes, emplacement, détails…"></textarea><div class="v108-actions"><label class="btn v108-photo-label">📷 Photo<input type="file" accept="image/*" capture="environment" data-v108-photo="'+esc(id)+'"></label><button type="button" class="btn" data-v108-voice="name">🎤 Dicter article</button><button type="button" class="btn" data-v108-voice="ref">🎤 Dicter réf.</button><button type="button" class="btn danger v108-remove-photo" style="display:none">Retirer photo</button></div><div class="v108-preview"><img alt="Aperçu"><small>Photo prête à être enregistrée.</small></div>';var saveRow=ed.querySelector('.save-row');ed.insertBefore(panel,saveRow);ed._v108photo='';addResearch(d,ed);restoreDraft(ed);}}
 function field(ed,n){return ed.querySelector('[name="'+n+'"]');}
@@ -237,7 +241,105 @@ function finderMode(d,state,mode){state.mode=mode;state.run++;if(state.preview){
 async function searchPhoto(d,state,file){if(!file)return;var run=++state.run,status=d.getElementById('v115FinderStatus'),list=d.getElementById('v115FinderResults');list.replaceChildren();if(state.preview)URL.revokeObjectURL(state.preview);state.preview=URL.createObjectURL(file);var preview=d.getElementById('v115QueryPreview');preview.src=state.preview;preview.hidden=false;status.textContent='Analyse de la photo…';try{var query=await visualSignature(file,true);if(run!==state.run)return;await readVisualIndex();if(run!==state.run)return;var rows=flatSearchItems(load()).filter(function(row){return row.it._g14Photo&&photoCache.has(row.it._g14Photo);}),results=[],failed=0,newSignatures=0;if(!rows.length){status.textContent='Aucune photo de pièce n’est encore enregistrée. Utilise la recherche par référence ou appellation.';return;}if(query.every(function(f){return f.detail<.035;})){status.textContent='Photo peu contrastée. Prends la pièce seule sur un fond uni, avec davantage de lumière.';return;}for(var i=0;i<rows.length;i++){if(run!==state.run)return;var row=rows[i],id=row.it._g14Photo;try{var signature=visualIndex.get(id);if(!signature){signature=await visualSignature(photoCache.get(id).blob,false);if(run!==state.run)return;visualIndex.set(id,signature);newSignatures++;}results.push(Object.assign({},row,{distance:visualDistance(query,signature)}));}catch(e){failed++;}if(i%24===0&&i!==0){if(newSignatures)status.textContent='Préparation de nouvelles photos : '+(i+1)+' / '+rows.length+'…';await new Promise(function(resolve){setTimeout(resolve,0);});}}if(run!==state.run)return;if(newSignatures)trimVisualIndex(true);results.sort(function(a,b){return a.distance-b.distance||SORT_COLLATOR.compare(a.it.name,b.it.name);});if(!results.length){status.textContent='Aucune photo exploitable. Utilise la recherche textuelle.';return;}var top=results.slice(0,8);status.textContent=results.length+' photos comparées'+(failed?' · '+failed+' illisible(s)':'')+' · '+top.length+' suggestions. '+(top[0].distance>.35?'Ressemblance faible : aucune identification certaine. ':'')+'Vérifie la forme, les dimensions et la référence avant de choisir la boîte.';showSearchResults(d,top,true,state);}catch(e){if(run===state.run)status.textContent='Photo non exploitable. Réessaie avec une image plus nette ou utilise la référence.';}}
 function addFinder(d){if(d.getElementById('v115FindButton'))return;var home=d.getElementById('view-garage'),toolbar=home&&home.querySelector('.toolbar');if(!home||!toolbar)return;var bar=d.createElement('div');bar.className='v115-home-search';bar.innerHTML='<button id="v115FindButton" type="button" class="btn primary">⌕ Rechercher une pièce</button>';var oldSearch=toolbar.querySelector('.search');if(oldSearch){oldSearch.hidden=true;toolbar.insertBefore(bar,oldSearch);}else{toolbar.prepend(bar);}var ov=d.createElement('div');ov.id='v115Finder';ov.hidden=true;ov.innerHTML='<section class="v115-finder-modal" role="dialog" aria-modal="true" aria-labelledby="v115FinderTitle"><header class="v115-finder-head"><h2 id="v115FinderTitle">RECHERCHER UNE PIÈCE</h2><button class="btn" type="button" id="v115FinderClose" aria-label="Fermer">×</button></header><div class="v115-finder-body"><div class="v115-modes"><button class="btn" type="button" data-v115-mode="photo">📷 Par photo</button><button class="btn" type="button" data-v115-mode="ref">Par référence</button><button class="btn" type="button" data-v115-mode="name">Par appellation</button></div><div id="v115PhotoControls" class="v115-photo-controls"><input type="file" id="v115Capture" accept="image/*" capture="environment" hidden><img id="v115QueryPreview" alt="Photo à comparer" hidden></div><div id="v115TextControls" class="v115-text-controls" hidden><input id="v115FinderQuery" type="search" class="v112-input" autocomplete="off"><button type="button" id="v115RunText" class="btn primary">Rechercher</button></div><div id="v115FinderStatus" class="v115-note" role="status" aria-live="polite"></div><div id="v115FinderResults" class="v115-results"></div></div></section>';d.body.appendChild(ov);var state={mode:'photo',run:0,preview:'',results:[]};d.getElementById('v115FindButton').addEventListener('click',function(){ov.hidden=false;finderMode(d,state,'photo');d.getElementById('v115FinderClose').focus();});d.getElementById('v115FinderClose').addEventListener('click',function(){closeFinder(d,state);});ov.addEventListener('click',function(e){if(e.target===ov)closeFinder(d,state);});d.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden){e.preventDefault();closeFinder(d,state);}});ov.querySelectorAll('[data-v115-mode]').forEach(function(b){b.addEventListener('click',function(){var mode=b.getAttribute('data-v115-mode');finderMode(d,state,mode);if(mode==='photo'){var camera=d.getElementById('v115Capture');camera.value='';camera.click();}});});['v115Capture'].forEach(function(id){var input=d.getElementById(id);input.addEventListener('change',function(){var file=input.files&&input.files[0];input.value='';searchPhoto(d,state,file);});});var input=d.getElementById('v115FinderQuery');function runText(){var query=input.value.trim();if(!query){d.getElementById('v115FinderStatus').textContent='Saisis un terme à rechercher.';d.getElementById('v115FinderResults').replaceChildren();return;}var rows=textMatches(load(),state.mode,query);d.getElementById('v115FinderStatus').textContent=rows.length+' fiche(s) trouvée(s)'+(rows.length>100?' · 100 premières affichées, précise ta recherche.':'');showSearchResults(d,rows.slice(0,100),false,state);}d.getElementById('v115RunText').addEventListener('click',runText);input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();runText();}});}
 
-function patch(){var d;try{d=frame.contentDocument;if(!d||!d.body)return;}catch(e){return;}boot.style.display='none';addStyles(d);updateVersion(d);ensureDetail(d);enhanceEditors(d);addResetControls(d);addSortControls(d);addCategoryList(d);addStorageControls(d);addFinder(d);wire(d);renderBoxes(d);renderInventory(d);}
+function syncMaintenanceBoxes(d){
+ var select=d.getElementById('v115ResetScope');if(!select)return;
+ var data=load(),sig=JSON.stringify(data.map(function(b){return [b.id,b.title];}));
+ if(select._v124Signature===sig)return;select._v124Signature=sig;
+ var keep=select.value;
+ var options=[new frame.contentWindow.Option('Choisir une boîte…','')];
+ data.forEach(function(b){options.push(new frame.contentWindow.Option(b.title,b.id));});
+ options.push(new frame.contentWindow.Option('Toutes les boîtes','all'));select.replaceChildren.apply(select,options);
+ select.value=(keep==='all'||data.some(function(b){return b.id===keep;}))?keep:'';
+ select.dispatchEvent(new frame.contentWindow.Event('change'));
+}
+function boxNameKey(value){return String(value||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').replace(/\s+/g,' ');}
+function hasBoxDraft(d,id){
+ var panel=d.getElementById('box-'+id),ed=panel&&panel.querySelector('[data-box-editor]');
+ if(ed&&(ed._g14PhotoPending||ed._v108photo||ed._v111source||['name','ref','notes'].some(function(k){
+  var f=ed.querySelector('[name="'+k+'"]');return f&&f.value.trim();
+ })||ed.querySelector('.v111-json')?.value.trim()))return true;
+ try{
+  var v=JSON.parse(window.sessionStorage.getItem(DRAFT_KEY)||'null');
+  return !!(v&&v.id===id&&(v.name||v.ref||v.notes||v.photo||v.json||v.source));
+ }catch(e){return false;}
+}
+function wireBoxManagement(d){
+ if(d.getElementById('v124BoxDialog'))return;
+ var dialog=d.createElement('dialog');dialog.id='v124BoxDialog';dialog.setAttribute('aria-labelledby','v124BoxHeading');
+ dialog.innerHTML='<form id="v124BoxForm"><h2 id="v124BoxHeading"></h2><p id="v124BoxHelp"></p><label id="v124BoxNameRow">Nom de la boîte<input id="v124BoxName" type="text" maxlength="80" autocomplete="off"></label><label id="v124BoxPilotRow">Affectation<select id="v124BoxPilot"><option value="Commun">Commun</option><option value="Lara">Lara</option><option value="Aaron">Aaron</option></select></label><label id="v124BoxTargetRow">Déplacer les fiches vers<select id="v124BoxTarget"></select></label><p id="v124BoxError" role="alert"></p><div class="v124-actions"><button type="button" class="btn" id="v124BoxCancel">Annuler</button><button type="submit" class="btn primary" id="v124BoxApply">Enregistrer</button></div></form>';
+ d.body.appendChild(dialog);
+ var at=function(id){return d.getElementById(id);},state=null,origin=null,submitting=false;
+ var name=at('v124BoxName'),target=at('v124BoxTarget'),submit=at('v124BoxApply'),cancel=at('v124BoxCancel'),error=at('v124BoxError');
+ function confirmAvailability(){
+  if(!state||submitting)return;
+  submit.disabled=state.action==='delete'&&state.count>0&&!target.value;
+ }
+ function start(action,id,opener){
+  if(submitting||dialog.open)return;
+  var data=load(),box=getBox(data,id),del=action==='delete',create=action==='create';
+  if(!create&&!box)return;
+  var count=box?box.items.length:0;
+  state={action:action,id:id,count:count,revision:revision};origin=opener;
+  at('v124BoxHeading').textContent=create?'Ajouter une boîte':del?'Supprimer la boîte « '+box.title+' »':'Modifier le nom de la boîte';
+  at('v124BoxHelp').textContent=create?'La nouvelle boîte sera vide.':del?(count?count+' fiche(s) sont dans cette boîte. Choisis leur destination : les fiches, les photos et le caddie seront conservés. Une fois déplacées, la boîte sera supprimée.':'Cette boîte est vide. Sa suppression est définitive.'):'Les articles, photos et références restent dans la même boîte.';
+  at('v124BoxNameRow').hidden=del;at('v124BoxPilotRow').hidden=!create;at('v124BoxTargetRow').hidden=!del||!count;
+  name.value=create?'':box.title;name.required=!del;at('v124BoxPilot').value='Commun';
+  target.replaceChildren(new frame.contentWindow.Option('Choisir une boîte…',''));
+  if(del&&count)data.filter(function(b){return b.id!==id;}).forEach(function(b){target.add(new frame.contentWindow.Option(b.title+' · '+b.pilot,b.id));});
+  error.textContent=del&&count&&data.length<2?'Ajoute d’abord une autre boîte pour conserver les fiches.':'';
+  submit.textContent=del?(count?'Déplacer et supprimer':'Confirmer la suppression'):create?'Ajouter la boîte':'Enregistrer le nom';
+  submit.className=del?'btn danger':'btn primary';submit.disabled=false;confirmAvailability();dialog.showModal();
+  if(del)cancel.focus();else{name.focus();if(!create)name.select();}
+ }
+ target.addEventListener('change',confirmAvailability);
+ cancel.onclick=function(){if(!submitting)dialog.close();};
+ dialog.addEventListener('cancel',function(e){if(submitting)e.preventDefault();});
+ dialog.addEventListener('close',function(){var old=origin;state=null;origin=null;if(old&&old.isConnected)old.focus();else d.querySelector('[data-v124-box="create"]')?.focus();});
+ d.addEventListener('click',function(e){var b=e.target.closest?.('[data-v124-box]');if(!b)return;e.preventDefault();start(b.getAttribute('data-v124-box'),b.getAttribute('data-v124-id'),b);},true);
+ at('v124BoxForm').addEventListener('submit',async function(e){
+  e.preventDefault();if(!state||submit.disabled||submitting)return;
+  if(busy){error.textContent='Attends la fin de l’enregistrement.';return;}
+  if(state.revision!==revision){error.textContent='L’inventaire a changé. Ferme cette fenêtre et recommence.';return;}
+  var data=load(),action=state.action,id=state.id,box=getBox(data,id),message='',newHash='';
+  if(action==='delete'){
+   if(!box||box.items.length!==state.count){error.textContent='La boîte a changé. Recommence la suppression.';return;}
+   if(hasBoxDraft(d,id)){error.textContent='Un article est en cours de saisie dans cette boîte. Enregistre-le avant de supprimer la boîte.';return;}
+   if(box.items.length){
+    var dest=getBox(data,target.value);
+    if(!dest||dest.id===id){error.textContent='Choisis une autre boîte.';return;}
+    dest.items=dest.items.concat(box.items);message='Boîte supprimée. '+box.items.length+' fiche(s) déplacée(s) vers « '+dest.title+' ».';
+   }else message='Boîte « '+box.title+' » supprimée.';
+   data=data.filter(function(b){return b.id!==id;});newHash='#';
+  }else{
+   var title=name.value.trim().replace(/\s+/g,' ');
+   if(!title||title.length>80){error.textContent='Indique un nom de 1 à 80 caractères.';name.focus();return;}
+   if(data.some(function(b){return b.id!==id&&boxNameKey(b.title)===boxNameKey(title);})){
+    error.textContent='Une boîte porte déjà ce nom.';name.focus();return;
+   }
+   if(action==='rename'){
+    if(!box)return;
+    if(box.title===title){dialog.close();return;}
+    box.title=title;message='Boîte renommée « '+title+' ».';
+   }else{
+    var pilot=at('v124BoxPilot').value;if(!['Commun','Lara','Aaron'].includes(pilot))pilot='Commun';
+    do{id='custom-'+photoId();}while(getBox(data,id));
+    data.push({id:id,title:title,icon:'📦',pilot:pilot,items:[]});
+    message='Boîte « '+title+' » ajoutée.';newHash='#box-'+id;
+   }
+  }
+  submitting=true;submit.disabled=true;cancel.disabled=true;error.textContent='';
+  var ok=await save(data);submitting=false;cancel.disabled=false;
+  if(!ok){error.textContent='Aucun changement enregistré : '+saveError;confirmAvailability();return;}
+  if(action==='create'){at('categoryFilter').value='all';at('searchInput').value='';}
+  if(action==='delete')clearDraft(id);
+  updateGarageView(d);
+  dialog.close();
+  if(newHash)frame.contentWindow.location.hash=newHash;
+  at('v124BoxFeedback').textContent=message;
+  if(action==='rename')d.getElementById('box-'+id)?.querySelector('.modal-head h2')?.focus();
+ });
+}
+function patch(){var d;try{d=frame.contentDocument;if(!d||!d.body)return;}catch(e){return;}boot.style.display='none';addStyles(d);updateVersion(d);ensureDetail(d);enhanceEditors(d);addResetControls(d);addSortControls(d);addCategoryList(d);addStorageControls(d);addFinder(d);wire(d);wireBoxManagement(d);syncMaintenanceBoxes(d);renderBoxes(d);renderInventory(d);}
 initGarage().catch(function(e){boot.textContent='Garage n’a pas ouvert le nouveau stockage : '+e.message+'. Tes anciennes données ne sont pas effacées. Ne réinitialise pas le navigateur.';console.error(e);try{var legacy=legacyInventory(window.localStorage);if(legacy.some(function(b){return b.items.length;})){var rescue=document.createElement('button');rescue.type='button';rescue.textContent='Exporter uniquement l’ancien inventaire (avant V1.0.14)';rescue.style.cssText='padding:12px;border-radius:8px;cursor:pointer';rescue.onclick=function(){backupDownload(document,[JSON.stringify({format:'road-to-p1-garage-backup',version:1,date:new Date().toISOString(),boxes:legacy})]);};boot.appendChild(rescue);}}catch(err){console.warn(err);}});
 })();
 </script>
